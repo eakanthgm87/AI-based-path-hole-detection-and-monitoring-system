@@ -1,0 +1,8 @@
+names:
+- intact
+- destroyed
+- path holes
+nc: 3
+path: C:\Users\user\Downloads\manhole_project\manhole_project\manhole_detector_data
+train: train\images
+val: val\images

@@ -1,0 +1,9 @@
+Django>=4.2
+djangorestframework
+Pillow
+psycopg2-binary
+ultralytics
+numpy
+requests
+gunicorn
+django-cors-headers

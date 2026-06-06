@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manhole Reporter Dashboard – Liquid Black Glass UI (OpenLayers)</title>
+
+  <!-- OpenLayers CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v9.0.0/ol.css" />
+
+  <style>
+    #main {
+  flex: 1;
+  min-height: 0;
+  }
+
+    #mapArea {
+  flex: 1;
+  min-height: 0;
+  }
+
+    #map {
+  width: 100%;
+  height: 100%;
+  }
+    :root {
+      --glass-bg: rgba(255,255,255,0.06);
+      --glass-border: rgba(255,255,255,0.15);
+      --btn-bg: rgba(255,255,255,0.10);
+      --btn-hover: rgba(255,255,255,0.20);
+      --panel-bg: rgba(255,255,255,0.08);
+      --text-color: #eaeaea;
+      --shadow: rgba(0,0,0,0.75);
+      --body-bg: #000;
+    }
+
+    body.dark-mode {
+      --glass-bg: rgba(255,255,255,0.12);
+      --glass-border: rgba(255,255,255,0.3);
+      --btn-bg: rgba(255,255,255,0.16);
+      --btn-hover: rgba(255,255,255,0.28);
+      --panel-bg: rgba(255,255,255,0.12);
+      --text-color: #ffffff;
+      --shadow: rgba(0,0,0,0.85);
+      --body-bg: #000;
+    }
+
+    body {
+      margin:0;
+      font-family:Arial, sans-serif;
+      background: var(--body-bg);
+      color: var(--text-color);
+      height:100vh;
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+      transition: background 0.6s ease, color 0.6s ease;
+    }
+
+    /* NAVBAR */
+    #taskbar {
+      padding:12px 20px;
+      display:flex;
+      gap:14px;
+      align-items:center;
+      background: var(--glass-bg);
+      border-bottom:1px solid var(--glass-border);
+      border-radius:0 0 22px 22px;
+      backdrop-filter: blur(20px) saturate(180%);
+      box-shadow: 0 8px 40px var(--shadow);
+    }
+
+    #taskbar button,
+    #taskbar select,
+    #taskbar input {
+      background: var(--btn-bg);
+      border:1px solid var(--glass-border);
+      color: var(--text-color);
+      padding:10px 18px;
+      border-radius:30px;
+      cursor:pointer;
+      transition: background 0.3s ease, transform 0.25s ease, box-shadow 0.4s ease;
+      backdrop-filter: blur(16px);
+    }
+
+    #taskbar button:hover,
+    #taskbar select:hover {
+      background: var(--btn-hover);
+      transform: translateY(-3px) scale(1.05);
+      box-shadow: 0 4px 20px rgba(255,255,255,0.2);
+    }
+
+    #main {
+      flex:1;
+      display:flex;
+      overflow:hidden;
+    }
+
+    #leftPanel {
+      width:32%;
+      background: var(--glass-bg);
+      border-right:1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      padding:16px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    video {
+      width:100%;
+      border-radius:18px;
+      border:2px solid var(--glass-border);
+      background:black;
+      box-shadow:0 8px 25px var(--shadow);
+    }
+
+    .btn {
+      background: var(--btn-bg);
+      border:1px solid var(--glass-border);
+      padding:12px;
+      border-radius:28px;
+      color:var(--text-color);
+      cursor:pointer;
+      transition:0.25s;
+    }
+    .btn:hover {
+      background:var(--btn-hover);
+      transform:translateY(-3px) scale(1.03);
+      box-shadow:0 6px 20px rgba(255,255,255,0.2);
+    }
+
+    #mapArea {
+      flex:1;
+      padding:12px;
+      position:relative;
+    }
+
+    #map {
+      width:100%;
+      height:100%;
+      border-radius:22px;
+      overflow:hidden;
+      box-shadow:0 6px 30px var(--shadow);
+      animation: softZoom 0.8s ease;
+    }
+
+    @keyframes softZoom {
+      from { transform:scale(1.04); filter:blur(6px); }
+      to { transform:scale(1); filter:blur(0); }
+    }
+
+    #reportPanel {
+      position:absolute;
+      top:14px;
+      left:14px;
+      width:300px;
+      max-height:52%;
+      background: var(--panel-bg);
+      padding:14px;
+      border-radius:18px;
+      backdrop-filter: blur(18px);
+      border:1px solid var(--glass-border);
+      overflow-y:auto;
+      box-shadow:0 8px 28px var(--shadow);
+      animation: fadeGlass 0.7s ease;
+    }
+
+    @keyframes fadeGlass {
+      from { opacity:0; transform:translateY(10px); }
+      to { opacity:1; transform:translateY(0); }
+    }
+
+    .reportItem {
+      padding:10px;
+      margin-bottom:8px;
+      border-radius:14px;
+      background:var(--btn-bg);
+      border:1px solid var(--glass-border);
+      cursor:pointer;
+      transition:0.25s;
+    }
+    .reportItem:hover {
+      background:var(--btn-hover);
+      transform:scale(1.03);
+    }
+
+    /* RIPPLE EFFECT */
+    .btn, #taskbar button {
+      position:relative;
+      overflow:hidden;
+    }
+    .btn::after, #taskbar button::after {
+      content:"";
+      position:absolute;
+      width:0;
+      height:0;
+      border-radius:50%;
+      background:rgba(255,255,255,0.28);
+      transform:translate(-50%, -50%);
+      pointer-events:none;
+      opacity:0;
+      transition:width 0.6s ease, height 0.6s ease, opacity 0.8s ease;
+      left:var(--ripple-x);
+      top:var(--ripple-y);
+    }
+    .ripple-active::after {
+      width:220px;
+      height:220px;
+      opacity:1;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="taskbar">
+  <button id="toggleHeatBtn">Heatmap</button>
+  <button id="toggleClusterBtn">Cluster</button>
+  <button id="centerBtn">Center on Me</button>
+  <button id="reloadBtn">Reload</button>
+
+  <select id="filterStatus">
+    <option value="all">All</option>
+    <option value="intact">Intact</option>
+    <option value="destroyed">Destroyed</option>
+    <option value="unknown">Unknown</option>
+    <option value="manual">Manual</option>
+  </select>
+
+  <input id="searchBox" type="text" placeholder="Search lat/lng…">
+
+  <button id="clearSelectedBtn">Delete Selected</button>
+  <button id="clearAllBtn">Clear All</button>
+  <button id="themeToggle" style="margin-left:auto;">Theme</button>
+</div>
+
+<div id="main">
+  <div id="leftPanel">
+    <video id="video" autoplay playsinline></video>
+    <button id="captureBtn" class="btn">Capture & Analyze</button>
+    <button id="switchCamBtn" class="btn">Switch Camera</button>
+    <button id="addManualBtn" class="btn">Add Marker</button>
+  </div>
+
+  <div id="mapArea">
+    <div id="map"></div>
+    <div id="reportPanel"><h4>Reports</h4><div id="reportList"></div></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ol@v9.0.0/dist/ol.js"></script>
+
+<script>
+/* ----------------------------------------------------
+   GLOBALS
+---------------------------------------------------- */
+let map;
+let markers = [];
+let vectorSource = new ol.source.Vector();
+let vectorLayer = new ol.layer.Vector({ source: vectorSource });
+
+let manualMode = false;
+
+/* ----------------------------------------------------
+   MAP INIT (OpenLayers)
+---------------------------------------------------- */
+window.addEventListener("load", () => {
+  map = new ol.Map({
+    target: "map",
+    layers: [
+      new ol.layer.Tile({ source: new ol.source.OSM() }),
+      vectorLayer
+    ],
+    view: new ol.View({
+      center: ol.proj.fromLonLat([78.9629, 20.5937]),
+      zoom: 5
+    })
+  });
+
+  // Handle manual marker placement
+  map.on("click", (event) => {
+    if (!manualMode) return;
+
+    const coord = ol.proj.toLonLat(event.coordinate);
+    addMarker(coord[1], coord[0], "manual", 1.0, new Date());
+    manualMode = false;
+  });
+});
+
+/* ----------------------------------------------------
+   ADD MARKER FUNCTION
+---------------------------------------------------- */
+function addMarker(lat, lon, status = "unknown", confidence = 0, timestamp = new Date()) {
+  const markerFeature = new ol.Feature({
+    geometry: new ol.geom.Point(ol.proj.fromLonLat([lon, lat])),
+    data: { lat, lon, status, confidence, timestamp }
+  });
+
+  markerFeature.setStyle(
+    new ol.style.Style({
+      image: new ol.style.Circle({
+        radius: 7,
+        fill: new ol.style.Fill({
+          color:
+            status === "intact" ? "lime" :
+            status === "destroyed" ? "red" :
+            status === "manual" ? "deepskyblue" : "gray"
+        })
+      })
+    })
+  );
+
+  vectorSource.addFeature(markerFeature);
+  markers.push(markerFeature);
+
+  rebuildReportList();
+}
+
+/* ----------------------------------------------------
+   REBUILD REPORT LIST
+---------------------------------------------------- */
+function rebuildReportList() {
+  const listDiv = document.getElementById("reportList");
+  listDiv.innerHTML = "";
+
+  markers.forEach((feature) => {
+    const d = feature.get("data");
+    const item = document.createElement("div");
+    item.className = "reportItem";
+
+    item.innerHTML = `
+      <strong>${d.status}</strong>  
+      <br>Lat: ${d.lat.toFixed(4)}  
+      <br>Lon: ${d.lon.toFixed(4)}  
+      <br>Conf: ${(d.confidence * 100).toFixed(0)}%
+    `;
+
+    item.onclick = () => {
+      map.getView().animate({
+        center: ol.proj.fromLonLat([d.lon, d.lat]),
+        zoom: 16,
+        duration: 600
+      });
+    };
+
+    listDiv.appendChild(item);
+  });
+}
+
+/* ----------------------------------------------------
+   CAMERA SETUP
+---------------------------------------------------- */
+const video = document.getElementById("video");
+const captureButton = document.getElementById("captureBtn");
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" },
+      audio: false
+    });
+
+    video.srcObject = stream;
+    await video.play();
+  } catch (e) {
+    alert("Camera access blocked.");
+  }
+}
+
+/* ----------------------------------------------------
+   TAKE SNAPSHOT
+---------------------------------------------------- */
+function takeSnapshot() {
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+/* ----------------------------------------------------
+   FIXED GPS FUNCTION
+---------------------------------------------------- */
+async function getDeviceLocation() {
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+      },
+      () => resolve({ lat: null, lon: null }),
+      { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
+    );
+  });
+}
+
+/* ----------------------------------------------------
+   UPLOAD SNAPSHOT TO BACKEND
+---------------------------------------------------- */
+async function uploadSnapshot() {
+  const gps = await getDeviceLocation();
+  const imgBase64 = takeSnapshot();
+
+  const formData = new FormData();
+  formData.append("image_base64", imgBase64);
+  if (gps.lat) formData.append("latitude", gps.lat);
+  if (gps.lon) formData.append("longitude", gps.lon);
+
+  try {
+    const resp = await fetch("/reports/api/upload/", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await resp.json();
+
+    if (data?.report) {
+      addMarker(
+        parseFloat(data.report.latitude),
+        parseFloat(data.report.longitude),
+        data.report.status,
+        data.report.confidence,
+        data.report.uploaded_at
+      );
+    }
+  } catch (err) {
+    console.error("UPLOAD FAILED:", err);
+  }
+}
+
+/* ----------------------------------------------------
+   BUTTON LOGIC
+---------------------------------------------------- */
+document.getElementById("addManualBtn").addEventListener("click", () => {
+  manualMode = true;
+});
+
+captureButton.addEventListener("click", uploadSnapshot);
+
+/* ----------------------------------------------------
+   THEME TOGGLE
+---------------------------------------------------- */
+document.getElementById("themeToggle").addEventListener("click", () => {
+  document.body.classList.toggle("dark-mode");
+});
+
+/* ----------------------------------------------------
+   START CAMERA AFTER LOAD
+---------------------------------------------------- */
+document.addEventListener("DOMContentLoaded", startCamera);
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manhole Reporter Dashboard – Liquid Black Glass UI (OpenLayers)</title>
+
+  <!-- OpenLayers CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v9.0.0/ol.css" />
+
+  <style>
+    #main {
+  flex: 1;
+  min-height: 0;
+  }
+
+    #mapArea {
+  flex: 1;
+  min-height: 0;
+  }
+
+    #map {
+  width: 100%;
+  height: 100%;
+  }
+    :root {
+      --glass-bg: rgba(255,255,255,0.06);
+      --glass-border: rgba(255,255,255,0.15);
+      --btn-bg: rgba(255,255,255,0.10);
+      --btn-hover: rgba(255,255,255,0.20);
+      --panel-bg: rgba(255,255,255,0.08);
+      --text-color: #eaeaea;
+      --shadow: rgba(0,0,0,0.75);
+      --body-bg: #000;
+    }
+
+    body.dark-mode {
+      --glass-bg: rgba(255,255,255,0.12);
+      --glass-border: rgba(255,255,255,0.3);
+      --btn-bg: rgba(255,255,255,0.16);
+      --btn-hover: rgba(255,255,255,0.28);
+      --panel-bg: rgba(255,255,255,0.12);
+      --text-color: #ffffff;
+      --shadow: rgba(0,0,0,0.85);
+      --body-bg: #000;
+    }
+
+    body {
+      margin:0;
+      font-family:Arial, sans-serif;
+      background: var(--body-bg);
+      color: var(--text-color);
+      height:100vh;
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+      transition: background 0.6s ease, color 0.6s ease;
+    }
+
+    /* NAVBAR */
+    #taskbar {
+      padding:12px 20px;
+      display:flex;
+      gap:14px;
+      align-items:center;
+      background: var(--glass-bg);
+      border-bottom:1px solid var(--glass-border);
+      border-radius:0 0 22px 22px;
+      backdrop-filter: blur(20px) saturate(180%);
+      box-shadow: 0 8px 40px var(--shadow);
+    }
+
+    #taskbar button,
+    #taskbar select,
+    #taskbar input {
+      background: var(--btn-bg);
+      border:1px solid var(--glass-border);
+      color: var(--text-color);
+      padding:10px 18px;
+      border-radius:30px;
+      cursor:pointer;
+      transition: background 0.3s ease, transform 0.25s ease, box-shadow 0.4s ease;
+      backdrop-filter: blur(16px);
+    }
+
+    #taskbar button:hover,
+    #taskbar select:hover {
+      background: var(--btn-hover);
+      transform: translateY(-3px) scale(1.05);
+      box-shadow: 0 4px 20px rgba(255,255,255,0.2);
+    }
+
+    #main {
+      flex:1;
+      display:flex;
+      overflow:hidden;
+    }
+
+    #leftPanel {
+      width:32%;
+      background: var(--glass-bg);
+      border-right:1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      padding:16px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    video {
+        width: 100%;
+        height: 180px;       /* Shrink camera view */
+        object-fit: cover;   /* Keeps it clean without distortion */
+        border-radius: 18px;
+        border: 2px solid var(--glass-border);
+        box-shadow: 0 8px 25px var(--shadow);
+    }
+
+    .btn {
+      background: var(--btn-bg);
+      border:1px solid var(--glass-border);
+      padding:12px;
+      border-radius:28px;
+      color:var(--text-color);
+      cursor:pointer;
+      transition:0.25s;
+    }
+    .btn:hover {
+      background:var(--btn-hover);
+      transform:translateY(-3px) scale(1.03);
+      box-shadow:0 6px 20px rgba(255,255,255,0.2);
+    }
+
+    #mapArea {
+      flex:1;
+      padding:12px;
+      position:relative;
+    }
+
+    #map {
+      width:100%;
+      height:100%;
+      border-radius:22px;
+      overflow:hidden;
+      box-shadow:0 6px 30px var(--shadow);
+      animation: softZoom 0.8s ease;
+    }
+
+    @keyframes softZoom {
+      from { transform:scale(1.04); filter:blur(6px); }
+      to { transform:scale(1); filter:blur(0); }
+    }
+
+    #reportPanel {
+      position: static;
+      width: 85%;
+      align-self:center;
+      max-height: 35%;
+      background: var(--panel-bg);
+      padding: 14px;
+      border-radius: 18px;
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      overflow-y: auto;
+      box-shadow: 0 8px 28px var(--shadow);
+      margin-top: auto;
+      max-height: 55%;   /* More vertical room */
+        margin-top: auto;
+    }
+    @keyframes fadeGlass {
+      from { opacity:0; transform:translateY(10px); }
+      to { opacity:1; transform:translateY(0); }
+    }
+
+    .reportItem {
+      padding:10px;
+      margin-bottom:8px;
+      border-radius:14px;
+      background:var(--btn-bg);
+      border:1px solid var(--glass-border);
+      cursor:pointer;
+      transition:0.25s;
+    }
+    .reportItem:hover {
+      background:var(--btn-hover);
+      transform:scale(1.03);
+    }
+
+    /* RIPPLE EFFECT */
+    .btn, #taskbar button {
+      position:relative;
+      overflow:hidden;
+    }
+    .btn::after, #taskbar button::after {
+      content:"";
+      position:absolute;
+      width:0;
+      height:0;
+      border-radius:50%;
+      background:rgba(255,255,255,0.28);
+      transform:translate(-50%, -50%);
+      pointer-events:none;
+      opacity:0;
+      transition:width 0.6s ease, height 0.6s ease, opacity 0.8s ease;
+      left:var(--ripple-x);
+      top:var(--ripple-y);
+    }
+    .ripple-active::after {
+      width:220px;
+      height:220px;
+      opacity:1;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="taskbar">
+  <button id="toggleHeatBtn">Heatmap</button>
+  <button id="toggleClusterBtn">Cluster</button>
+  <button id="centerBtn">Center on Me</button>
+  <button id="reloadBtn">Reload</button>
+
+  <select id="filterStatus">
+    <option value="all">All</option>
+    <option value="intact">Intact</option>
+    <option value="destroyed">Destroyed</option>
+    <option value="unknown">Unknown</option>
+    <option value="manual">Manual</option>
+  </select>
+
+  <input id="searchBox" type="text" placeholder="Search lat/lng…">
+
+  <button id="clearSelectedBtn">Delete Selected</button>
+  <button id="clearAllBtn">Clear All</button>
+  <button id="themeToggle" style="margin-left:auto;">Theme</button>
+</div>
+
+<div id="main">
+  <div id="leftPanel">
+    <video id="video" autoplay playsinline></video>
+    <button id="captureBtn" class="btn">Capture & Analyze</button>
+    <button id="switchCamBtn" class="btn">Switch Camera</button>
+    <button id="addManualBtn" class="btn">Add Marker</button>
+
+    <div id="reportPanel"><h4>Reports</h4><div id="reportList"></div></div>
+  </div>
+
+  <div id="mapArea">
+    <div id="map"></div>
+    
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ol@v9.0.0/dist/ol.js"></script>
+
+<script>
+/* ----------------------------------------------------
+   GLOBALS
+---------------------------------------------------- */
+let map;
+let markers = [];
+let vectorSource = new ol.source.Vector();
+let vectorLayer = new ol.layer.Vector({ source: vectorSource });
+
+let manualMode = false;
+
+/* ----------------------------------------------------
+   MAP INIT (OpenLayers)
+---------------------------------------------------- */
+window.addEventListener("load", () => {
+  map = new ol.Map({
+    target: "map",
+    layers: [
+      new ol.layer.Tile({ source: new ol.source.OSM() }),
+      vectorLayer
+    ],
+    view: new ol.View({
+      center: ol.proj.fromLonLat([78.9629, 20.5937]),
+      zoom: 5
+    })
+  });
+
+  // Handle manual marker placement
+  map.on("click", (event) => {
+    if (!manualMode) return;
+
+    const coord = ol.proj.toLonLat(event.coordinate);
+    addMarker(coord[1], coord[0], "manual", 1.0, new Date());
+    manualMode = false;
+  });
+});
+
+/* ----------------------------------------------------
+   ADD MARKER FUNCTION
+---------------------------------------------------- */
+function addMarker(lat, lon, status = "unknown", confidence = 0, timestamp = new Date()) {
+  const markerFeature = new ol.Feature({
+    geometry: new ol.geom.Point(ol.proj.fromLonLat([lon, lat])),
+    data: { lat, lon, status, confidence, timestamp }
+  });
+
+  markerFeature.setStyle(
+    new ol.style.Style({
+      image: new ol.style.Circle({
+        radius: 7,
+        fill: new ol.style.Fill({
+          color:
+            status === "intact" ? "lime" :
+            status === "destroyed" ? "red" :
+            status === "manual" ? "deepskyblue" : "gray"
+        })
+      })
+    })
+  );
+
+  vectorSource.addFeature(markerFeature);
+  markers.push(markerFeature);
+
+  rebuildReportList();
+}
+
+/* ----------------------------------------------------
+   REBUILD REPORT LIST
+---------------------------------------------------- */
+function rebuildReportList() {
+  const listDiv = document.getElementById("reportList");
+  listDiv.innerHTML = "";
+
+  markers.forEach((feature) => {
+    const d = feature.get("data");
+    const item = document.createElement("div");
+    item.className = "reportItem";
+
+    item.innerHTML = `
+      <strong>${d.status}</strong>  
+      <br>Lat: ${d.lat.toFixed(4)}  
+      <br>Lon: ${d.lon.toFixed(4)}  
+      <br>Conf: ${(d.confidence * 100).toFixed(0)}%
+    `;
+
+    item.onclick = () => {
+      map.getView().animate({
+        center: ol.proj.fromLonLat([d.lon, d.lat]),
+        zoom: 16,
+        duration: 600
+      });
+    };
+
+    listDiv.appendChild(item);
+  });
+}
+
+/* ----------------------------------------------------
+   CAMERA SETUP
+---------------------------------------------------- */
+const video = document.getElementById("video");
+const captureButton = document.getElementById("captureBtn");
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" },
+      audio: false
+    });
+
+    video.srcObject = stream;
+    await video.play();
+  } catch (e) {
+    alert("Camera access blocked.");
+  }
+}
+
+/* ----------------------------------------------------
+   TAKE SNAPSHOT
+---------------------------------------------------- */
+function takeSnapshot() {
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+/* ----------------------------------------------------
+   FIXED GPS FUNCTION
+---------------------------------------------------- */
+async function getDeviceLocation() {
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+      },
+      () => resolve({ lat: null, lon: null }),
+      { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
+    );
+  });
+}
+
+/* ----------------------------------------------------
+   UPLOAD SNAPSHOT TO BACKEND
+---------------------------------------------------- */
+async function uploadSnapshot() {
+  const gps = await getDeviceLocation();
+  const imgBase64 = takeSnapshot();
+
+  const formData = new FormData();
+  formData.append("image_base64", imgBase64);
+  if (gps.lat) formData.append("latitude", gps.lat);
+  if (gps.lon) formData.append("longitude", gps.lon);
+
+  try {
+    const resp = await fetch("/reports/api/upload/", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await resp.json();
+
+    if (data?.report) {
+      addMarker(
+        parseFloat(data.report.latitude),
+        parseFloat(data.report.longitude),
+        data.report.status,
+        data.report.confidence,
+        data.report.uploaded_at
+      );
+    }
+  } catch (err) {
+    console.error("UPLOAD FAILED:", err);
+  }
+}
+
+/* ----------------------------------------------------
+   BUTTON LOGIC
+---------------------------------------------------- */
+document.getElementById("addManualBtn").addEventListener("click", () => {
+  manualMode = true;
+});
+
+captureButton.addEventListener("click", uploadSnapshot);
+
+/* ----------------------------------------------------
+   THEME TOGGLE
+---------------------------------------------------- */
+document.getElementById("themeToggle").addEventListener("click", () => {
+  document.body.classList.toggle("dark-mode");
+});
+
+/* ----------------------------------------------------
+   START CAMERA AFTER LOAD
+---------------------------------------------------- */
+document.addEventListener("DOMContentLoaded", startCamera);
+</script>
+</body>
+</html>
+
+
+
+#reportPanel {
+      position: static;
+      width: 88%;
+      margin: 0 auto;
+      max-height: 40%;
+      margin-top: 0;
+      background: var(--panel-bg);
+      padding: 14px;
+      border-radius: 18px;
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      overflow-y: auto;
+      box-shadow: 0 8px 28px var(--shadow);
+    }
